@@ -1,78 +1,68 @@
 # PoC 01 — NetBird Secure Connectivity
 
 ## Objective
-Validate that the Ubuntu Server VM is enrolled in NetBird and can communicate with an authorised lab peer over the private overlay network.
+Verify that the Ubuntu Server VM is connected to NetBird and has an authorised peer connected.
 
-## Scope and prerequisites
-- Ubuntu Server 24.04.5 LTS VM.
-- NetBird installed.
-- A second authorised device enrolled in the same NetBird network.
-- Access to the Ubuntu VM terminal.
-- Do not test against devices or networks without permission.
+## Environment observed
+- OS: Ubuntu 24.04.5 LTS
+- Kernel: Linux 6.8.0-163-generic x86_64
+- NetBird daemon / CLI: 0.85.2
+- Profile: default
+- FQDN: `ubuntuserver.netbird.cloud`
 
-## Test procedure
+## Screenshot evidence
 
-### Test 1 — Service state
+![NetBird status output](evidence/netbird-status.webp)
+
+The screenshot above is the terminal evidence supplied for this PoC.
+
+## Observed results
+
+| Check | Screenshot output | Result |
+|---|---|---|
+| Management connection | Connected | PASS |
+| Signal connection | Connected | PASS |
+| Relay availability | 4/4 available | PASS |
+| Overlay IPv4 | 100.90.227.200/16 | PASS |
+| Overlay IPv6 | Assigned | PASS |
+| Interface type | Kernel | Recorded |
+| WireGuard port | 51820 | Recorded |
+| SSH server | Enabled (1 active session) | Recorded |
+| VNC server | Disabled | Recorded |
+| Connected peers | 1/1 Connected | PASS |
+
+## What this proves
+The NetBird client reports that it is connected to the management and signal services, has all four relays available, has overlay IPv4 and IPv6 addresses, and sees its configured peer as connected.
+
+## What is not yet proven
+This screenshot alone does not prove:
+- End-to-end application traffic or ICMP reachability to the peer.
+- DNS resolution or general internet access.
+- systemd service state or whether it is enabled at boot.
+
+## Remaining validation commands
+
+Run on Ubuntu Server and save the output:
+
 ```bash
 sudo systemctl is-active netbird
-sudo systemctl status netbird --no-pager
-```
-**Pass condition:** systemd reports the service as active.
-
-### Test 2 — NetBird connection and peer list
-```bash
-sudo netbird status
-sudo netbird status -d
-```
-**Pass condition:** the client reports a connected management/management-plane state and shows the expected authorised peer(s). Record the actual output; do not infer success from installation alone.
-
-### Test 3 — Overlay interface and address
-```bash
+sudo systemctl is-enabled netbird
 ip -brief address
 ip route
+getent hosts google.com
+ping -c 4 google.com
 ```
-**Pass condition:** the NetBird interface is present and an overlay address is assigned.
 
-### Test 4 — Peer reachability
-Find the authorised peer's NetBird IP from the status output or NetBird admin interface, then run:
+For an end-to-end peer test, use the authorised peer's NetBird IP:
+
 ```bash
 ping -c 4 <PEER_NETBIRD_IP>
 ```
-**Pass condition:** replies are received, if ICMP is allowed by the peer firewall and NetBird policy. If ICMP is blocked, validate a permitted application port instead and document the method.
 
-### Test 5 — Internet and DNS baseline
-```bash
-getent hosts google.com
-ping -c 4 1.1.1.1
-ping -c 4 google.com
-```
-**Pass condition:** DNS resolution and outbound connectivity work. These tests validate the VM's internet path, not NetBird peer connectivity.
+ICMP may be blocked by firewall or NetBird policy. If so, test a permitted application service and record that result.
 
-## Evidence to capture
-Save sanitised evidence under `Day-01-Ubuntu-NetBird/evidence/`:
-1. `01-netbird-service.png` — service state.
-2. `02-netbird-status.png` — connection and peer status.
-3. `03-overlay-interface.png` — interface and assigned overlay IP (redact public or sensitive details as needed).
-4. `04-peer-connectivity.png` — successful permitted peer test.
-5. `05-internet-dns.png` — DNS and internet baseline.
-
-Do not include setup keys, access tokens, private keys, account secrets, or unrelated personal information.
-
-## Results log
-Fill this table only after running each test.
-
-| Test | Result | Evidence |
-|---|---|---|
-| Service active | Not yet tested | — |
-| NetBird management connected | Not yet tested | — |
-| Overlay IP assigned | Not yet tested | — |
-| Authorised peer reachable | Not yet tested | — |
-| DNS/internet working | Not yet tested | — |
+## Security and evidence handling
+Before making this repository public, review the screenshot for infrastructure details you do not want to disclose. The screenshot includes the lab FQDN, overlay IP addresses, and SSH session status. Never publish setup keys, access tokens, private keys, or passwords.
 
 ## Conclusion
-The installation milestone is reported complete. The PoC is **pending execution** until the tests above have been run and evidence recorded. Update the results table with observed outcomes; do not mark tests as passed without evidence.
-
-## Troubleshooting notes
-- If the service is inactive: inspect `sudo journalctl -u netbird -b --no-pager`.
-- If management is disconnected: check VM internet/DNS, system time, and NetBird client status; re-authenticate only through the official client workflow.
-- If a peer is visible but unreachable: review NetBird access policies, peer firewall rules, and whether the chosen test protocol is permitted.
+**NetBird status verification: PASS**, based on the supplied screenshot. End-to-end peer traffic, DNS/internet connectivity, and service boot-state checks remain pending.
